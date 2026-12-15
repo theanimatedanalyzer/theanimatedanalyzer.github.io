@@ -1,0 +1,4 @@
+data/private/
+data/pending/
+data/.backups/
+__pycache__/
