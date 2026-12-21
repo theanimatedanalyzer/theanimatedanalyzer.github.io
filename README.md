@@ -1,6 +1,6 @@
 # The Animated Analyzer
 
-The official website of **The Animated Analyzer**. *Big questions. Simple animations.*
+The official website of **The Animated Analyzer**. *True stories from history, animated in full color.*
 
 - Website: https://theanimatedanalyzer.github.io/
 - YouTube: https://www.youtube.com/@animated_analyzer

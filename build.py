@@ -1,7 +1,7 @@
 """Static site generator for The Animated Analyzer (Python 3 stdlib + Pillow for images).
 
     python build.py            # builds ./docs (what GitHub Pages serves)
-    python build.py --images   # also re-makes the web images from assets-src/brand/
+    python build.py --images   # also re-makes the web images from assets-src/
 
 Content:
   site.json               site settings (name, base_url, YouTube channel)
@@ -29,8 +29,19 @@ esc = html.escape
 NAV = [("", "Home"), ("episodes/", "Episodes"), ("analyzer/", "Meet the Analyzer"), ("how-we-work/", "How we work"), ("about/", "About")]
 YT_SVG = ('<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M23 7.2a3 3 0 0 0-2.1-2.1C19 4.6 12 4.6 12 4.6s-7 0-8.9.5A3 3 0 0 0 1 7.2 '
           '31 31 0 0 0 .5 12a31 31 0 0 0 .5 4.8 3 3 0 0 0 2.1 2.1c1.9.5 8.9.5 8.9.5s7 0 8.9-.5a3 3 0 0 0 2.1-2.1 31 31 0 0 0 .5-4.8 31 31 0 0 0-.5-4.8ZM9.7 15.1V8.9l5.8 3.1-5.8 3.1Z"/></svg>')
-# Only the channel's own branding ships: the banner, the profile picture and what is cut from them.
-APPROVED = {"banner", "analyzer-logo", "analyzer-profile", "analyzer-welcome", "og-card", "favicon", "apple-touch-icon"} | set(SITE.get("approved_images", []))
+# Only the channel's own artwork ships: the profile picture, the host portrait and frames from the approved style clips.
+STILLS = {
+    "rome-bargain": "Ancient Rome: a man in a scorched tunic tears at his hair in front of his burning apartment building while a calm man in a toga dangles a small purse of coins.",
+    "rome-neighbor": "A bearded Roman in a laurel wreath spills his wine in alarm as a smiling man in a toga leans in and offers him a purse.",
+    "sparta-lie": "Sparta at dusk: a nervous boy in a red cloak looks up at a scowling instructor with a braided beard.",
+    "sparta-lineup": "Three Spartan boys, one round, one small and one very tall, stand in line at dusk. The small one in the red cloak is sweating.",
+    "sparta-fox": "A Spartan boy wails as a fox hidden in his red cloak bites his ear. His instructor walks away in the distance.",
+    "knight-flowers": "A knight with a blond mustache kneels in a spring garden and holds up an enormous bouquet.",
+    "knight-gallop": "A knight in a white gown and a crown gallops past striped tents with his lance lowered and his long braids flying.",
+    "knight-lances": "An exhausted knight in a tattered white gown leans on a huge pile of broken lances.",
+    "knight-home": "A knight arrives home in a crown and a ruined gown. His wife waits at the door with her arms folded.",
+}
+APPROVED = set(STILLS) | {"analyzer-logo", "analyzer-profile", "analyzer-portrait", "og-card", "favicon", "apple-touch-icon"} | set(SITE.get("approved_images", []))
 
 
 def load(path: Path) -> dict:
@@ -85,11 +96,15 @@ def yt_buttons(ghost_first=False) -> str:
 
 
 def expand(src: str, body: str) -> str:
-    body = body.replace("{{welcome}}", img(src, "analyzer-welcome.webp", "Will, drawn as the Animated Analyzer: smiling, in his black hoodie, with his hands open in welcome.", sizes="(min-width: 56rem) 26rem, 80vw"))
-    body = body.replace("{{host}}", img(src, "analyzer-profile.webp", "Will, drawn as the Animated Analyzer: a cartoon host in a dark hoodie, smiling and holding up a yellow magnifying glass.", sizes="16rem"))
+    body = body.replace("{{portrait}}", img(src, "analyzer-portrait.webp", "Will, drawn as the Animated Analyzer: smiling, in his black hoodie, with his hands open in welcome and the rooftops of ancient Rome behind him.", sizes="(min-width: 56rem) 30rem, 90vw"))
+    body = re.sub(r"\{\{still:([a-z-]+)\}\}", lambda m: still(src, m[1]), body)
     body = body.replace("{{yt_buttons}}", yt_buttons())
     body = body.replace("{{yt}}", SITE["youtube_url"]).replace("{{root}}", rel(src, ""))
     return body
+
+
+def still(src: str, name: str, eager=False, sizes="(min-width: 72rem) 70rem, 94vw") -> str:
+    return f'<div class="still">{img(src, name + ".webp", STILLS[name], eager=eager, sizes=sizes)}</div>'
 
 
 ORG = {"@context": "https://schema.org", "@type": "Organization", "name": SITE["name"], "slogan": SITE["tagline"]}
@@ -105,7 +120,7 @@ def crumbs(items):
 
 
 def page(path: str, title: str, description: str, body: str, nav: str = "-", jsonld: list | None = None, noindex=False,
-         og_image="static/img/og-card.png", og_type="website") -> None:
+         og_image="static/img/og-card.jpg", og_type="website") -> None:
     full = title if title == SITE["name"] else f"{title} | {SITE['name']}"
     canon = absolute(path)
     ld = "".join(f'<script type="application/ld+json">{json.dumps(j, ensure_ascii=False)}</script>' for j in (jsonld or []))
@@ -121,14 +136,14 @@ def page(path: str, title: str, description: str, body: str, nav: str = "-", jso
 <meta name="description" content="{esc(description)}">
 <link rel="canonical" href="{canon}">
 {'<meta name="robots" content="noindex">' if noindex else ''}
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#1d1540">
 <meta property="og:site_name" content="{esc(SITE['name'])}">
 <meta property="og:type" content="{og_type}">
 <meta property="og:title" content="{esc(title)}">
 <meta property="og:description" content="{esc(description)}">
 <meta property="og:url" content="{canon}">
 <meta property="og:image" content="{absolute(og_image)}">
-<meta property="og:image:alt" content="The Animated Analyzer: a cartoon host with a yellow magnifying glass, and the tagline Big questions. Simple animations.">
+<meta property="og:image:alt" content="{esc(SITE['name'])}: a panicking Roman in front of his burning apartment building, and a calm man in a toga offering him a purse.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="{rel(path, 'static/img/favicon.png')}" type="image/png">
 <link rel="apple-touch-icon" href="{rel(path, 'static/img/apple-touch-icon.png')}">
@@ -137,21 +152,21 @@ def page(path: str, title: str, description: str, body: str, nav: str = "-", jso
 </head>
 <body>
 <a class="skip" href="#main">Skip to the content</a>
-<header class="top">
+<header class="top"><div class="bar">
   <a class="brand" href="{rel(path, '')}" aria-label="{esc(SITE['name'])}, home">
     {img(path, 'analyzer-logo.webp', '', eager=True)}
     <span class="name"><span>The Animated</span> <span>Analyzer</span></span>
   </a>
   <nav aria-label="Main"><ul>{nav_html}</ul></nav>
-</header>
-<main id="main">
+</div></header>
+<main id="main"{" class=\"home\"" if path == "" else ""}>
 {body}
 </main>
 <footer class="site">
   <div class="cols">
     <div>
       <p class="f-name">{esc(SITE['name'])}</p>
-      <p>{esc(SITE['tagline'])} Curiosity-driven animated explainers on YouTube.</p>
+      <p>{esc(SITE['tagline'])} Animated, in full color, on YouTube.</p>
       {yt_buttons(ghost_first=True)}
     </div>
     <div>
@@ -172,7 +187,7 @@ def page(path: str, title: str, description: str, body: str, nav: str = "-", jso
       </ul>
     </div>
   </div>
-  <p class="fine">&copy; {TODAY[:4]} {esc(SITE['name'])}. {esc(SITE['tagline'])} Stay curious.</p>
+  <p class="fine">&copy; {TODAY[:4]} {esc(SITE['name'])}. {esc(SITE['tagline'])}</p>
 </footer>
 </body>
 </html>
@@ -213,16 +228,16 @@ def ep_card(src, e):
 
 
 def coming_soon(src):
-    return (f'<div class="empty"><div class="q" aria-hidden="true">?</div><div><h3>The first episode is on its way.</h3>'
-            f'<p>Episodes appear here as soon as they are published on YouTube. Subscribe to hear about it first.</p>{yt_buttons()}</div></div>')
+    return (f'<div class="empty"><h3>The first episode is on its way.</h3>'
+            f'<p>Episodes appear here as soon as they are published on YouTube. Subscribe and you will know when the first one lands.</p>{yt_buttons()}</div>')
 
 
 def build_episodes():
     src = "episodes/"
-    body = [f'<p class="kicker">The episodes</p><h1>Episodes</h1>'
-            f'<p class="dek">Each episode takes one big question and answers it with simple drawings and real evidence.</p>']
-    body.append(f'<div class="grid">{"".join(ep_card(src, e) for e in EPISODES)}</div>' if EPISODES else coming_soon(src))
-    page(src, "Episodes", f"Every published episode of {SITE['name']}: big questions, simple animations.", "\n".join(body), nav=src,
+    body = [f'<h1>Episodes</h1>'
+            f'<p class="dek">Each episode is one story from history, told from beginning to end.</p>']
+    body.append(f'<div class="grid">{"".join(ep_card(src, e) for e in EPISODES)}</div>' if EPISODES else still(src, "sparta-lineup", eager=True) + coming_soon(src))
+    page(src, "Episodes", f"Every published episode of {SITE['name']}: true stories from history, animated in full color.", "\n".join(body), nav=src,
          jsonld=[crumbs([("", "Home"), (src, "Episodes")])])
     for e in EPISODES:
         build_episode(e)
@@ -248,40 +263,39 @@ def build_episode(e):
 
 
 # ------------------------------------------------------------------------------------------------ pages
-TOPICS = [("Prehistoric survival", "How early humans hunted, sheltered and stayed alive."),
-          ("Forgotten civilizations", "The peoples and places that rarely make the textbooks."),
-          ("Science", "Fascinating questions about how the world works."),
-          ("What-ifs", "Realistic hypotheticals, worked through with real evidence.")]
+WORLDS = [("rome-neighbor", "Ancient Rome", "Noisy streets, crowded apartment blocks, long dinners, and neighbors with opinions. A city of a million people, all trying to get through the day."),
+          ("sparta-lie", "Sparta", "Growing up in the toughest classroom in Greece, where boys were kept hungry and expected to steal their supper without getting caught."),
+          ("knight-flowers", "Medieval Europe", "Courtship, work, school, feasts and feuds, and the ordinary people who had to live through all of it."),
+          ("knight-home", "Knights", "The glory, the armor and the tournaments. Then the walk home, and whoever is waiting at the door.")]
 
 
 def build_home():
     src = ""
     latest = (f'<div class="grid">{"".join(ep_card(src, e) for e in EPISODES[:3])}</div>'
               f'<p class="more"><a href="episodes/">All episodes</a></p>') if EPISODES else coming_soon(src)
-    topics = "".join(f'<li><h3>{esc(t)}</h3><p>{esc(d)}</p></li>' for t, d in TOPICS)
+    worlds = "".join(f'<li>{still(src, s, sizes="(min-width: 56rem) 34rem, 94vw")}<h3>{esc(t)}</h3><p>{esc(d)}</p></li>' for s, t, d in WORLDS)
     body = f"""<section class="hero" aria-labelledby="hero-h">
+  <div class="hero-art">{img(src, 'rome-bargain.webp', STILLS['rome-bargain'], eager=True)}</div>
   <div class="hero-text">
-    <h1 id="hero-h">Big questions.<br><span class="hl">Simple animations.</span></h1>
-    <p class="lede">From prehistoric survival and forgotten civilizations to science and fascinating what-ifs, we explore the things you've always wondered about.</p>
-    <p class="lede"><strong>Stay curious.</strong></p>
-    {yt_buttons()}
+    <h1 id="hero-h">True stories from history.</h1>
+    <div><p class="lede">What was life really like in ancient Rome, medieval Europe or Sparta? We find someone who lived it and tell you what happened to them, start to finish.</p>
+    {yt_buttons()}</div>
   </div>
-  <div class="hero-art">{img(src, 'analyzer-profile.webp', 'The Animated Analyzer: a cartoon host in a dark hoodie, smiling and holding up a yellow magnifying glass.', eager=True, sizes='(min-width: 56rem) 26rem, 80vw')}</div>
 </section>
-<section class="band" aria-labelledby="explore-h">
-  <h2 id="explore-h">What we explore</h2>
-  <ul class="topics">{topics}</ul>
+<section class="wrap" aria-labelledby="worlds-h">
+  <h2 id="worlds-h">Where the stories come from</h2>
+  <ul class="worlds">{worlds}</ul>
 </section>
-<section aria-labelledby="eps-h">
+<section class="wrap" aria-labelledby="eps-h">
   <h2 id="eps-h">Episodes</h2>
   {latest}
 </section>
-<section class="band split" aria-labelledby="meet-h">
-  <div>{img(src, 'banner.webp', 'The channel banner: a woolly mammoth, the Analyzer with his magnifying glass, the channel name, and a column, a jar, a flask and a telescope.', sizes='(min-width: 56rem) 34rem, 90vw')}</div>
+<section class="wrap split" aria-labelledby="meet-h">
+  <div class="still">{img(src, 'analyzer-portrait.webp', 'Will, drawn as the Animated Analyzer, with the rooftops of ancient Rome behind him.', sizes='(min-width: 56rem) 24rem, 90vw')}</div>
   <div>
     <h2 id="meet-h">Meet the Analyzer</h2>
-    <p>Hey, I'm Will! Welcome to The Animated Analyzer!</p>
-    <p><a href="analyzer/">Meet the Analyzer</a> &middot; <a href="how-we-work/">How we work</a></p>
+    <p class="lede">Hey, I'm Will! Welcome to The Animated Analyzer!</p>
+    <p><a href="analyzer/">Read more about Will</a></p>
   </div>
 </section>"""
     ld = [dict(org_ld(), **{"description": SITE["description"]}),
@@ -292,7 +306,7 @@ def build_home():
 def build_pages():
     for p in PAGES:
         src = p["path"]
-        body = (f'<p class="kicker">{esc(p.get("kicker", SITE["name"]))}</p><h1>{esc(p["title"])}</h1>'
+        body = (f'<h1>{esc(p["title"])}</h1>'
                 + (f'<p class="dek">{esc(p["dek"])}</p>' if p.get("dek") else "") + (expand(src, p["body"]) if p.get("wide") else f'<div class="measure">{expand(src, p["body"])}</div>'))
         ld = [crumbs([("", "Home"), (src, p["title"])])]
         if p.get("ld_type"):
@@ -301,8 +315,9 @@ def build_pages():
 
 
 def build_404():
-    body = f"""<div class="measure center"><p class="kicker">Error 404</p><h1>We looked everywhere for this page.</h1>
-<p>Even with the magnifying glass. It may have moved, or it may never have existed.</p>
+    body = f"""<h1>This page got away.</h1>
+{still("404.html", "sparta-fox", eager=True)}
+<div class="measure"><p>It may have moved, or it may never have existed.</p>
 <p><a href="{SITE['base_path']}">Back to the home page</a></p></div>"""
     page("404.html", "Page not found", "This page could not be found.", body, noindex=True)
 
@@ -318,23 +333,23 @@ def build_sitemap():
 
 def optimise_images():
     from PIL import Image
-    src, dst = ROOT / "assets-src" / "brand", ROOT / "static" / "img"
+    src, dst = ROOT / "assets-src", ROOT / "static" / "img"
     dst.mkdir(parents=True, exist_ok=True)
-    banner = Image.open(src / "ANALYZER_BANNER.png").convert("RGB")
-    strip = banner.crop((0, 500, 2560, 940))                       # the drawn band; the rest of the banner is white margin
-    for w in (800, 1600):
-        strip.resize((w, round(strip.height * w / strip.width)), Image.LANCZOS).save(dst / f"banner-{w}.webp", quality=88, method=6)
-    prof = Image.open(src / "ANALYZER_PROFILE.png").convert("RGB")      # the channel avatar (the org's profile picture)
+    for name in STILLS:                                            # 1920x1080 frames from the three approved style clips
+        im = Image.open(src / "stills" / f"{name}.jpg").convert("RGB")
+        for w in (800, 1600):
+            im.resize((w, w * 9 // 16), Image.LANCZOS).save(dst / f"{name}-{w}.webp", quality=84, method=6)
+    host = Image.open(src / "host" / "host-open-hands.png")        # the host as drawn in the approved Rome clip
+    bg = Image.open(src / "host" / "rome-rooftops.png").convert("RGBA")
+    bg = bg.resize((round(bg.width * 1080 / bg.height), 1080), Image.LANCZOS)
+    card = bg.crop((400, 0, 1264, 1080))
+    card.alpha_composite(host.crop((899, 0, 1763, 1080)))
+    card.convert("RGB").save(dst / "analyzer-portrait.webp", quality=88, method=6)
+    prof = Image.open(src / "brand" / "ANALYZER_PROFILE.png").convert("RGB")      # the channel's current YouTube avatar
     prof.resize((160, 160), Image.LANCZOS).save(dst / "analyzer-logo.webp", quality=90, method=6)
-    for w in (800,):
-        prof.save(dst / "analyzer-profile.webp", quality=88, method=6)
     prof.resize((400, 400), Image.LANCZOS).save(dst / "analyzer-profile.png", optimize=True)
-    wel = Image.open(src / "ANALYZER_WELCOME.png").convert("RGB")     # the Meet page still, drawn from the ep1 host rig (open eyes, no glass)
-    wel.save(dst / "analyzer-welcome.webp", quality=88, method=6)
-    og = Image.new("RGB", (1200, 630), (255, 255, 255))
-    band = banner.crop((0, 470, 2560, 960)); band = band.resize((1200, round(band.height * 1200 / band.width)), Image.LANCZOS)
-    og.paste(band, (0, (630 - band.height) // 2))
-    og.save(dst / "og-card.png", optimize=True)
+    og = Image.open(src / "stills" / "rome-bargain.jpg").convert("RGB")
+    og.resize((1200, 675), Image.LANCZOS).crop((0, 0, 1200, 630)).save(dst / "og-card.jpg", quality=88, optimize=True)
     for name, size in (("favicon.png", 64), ("apple-touch-icon.png", 180)):
         prof.resize((size, size), Image.LANCZOS).save(dst / name, optimize=True)
 
