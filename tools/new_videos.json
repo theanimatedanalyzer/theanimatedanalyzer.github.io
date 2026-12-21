@@ -1,0 +1,18 @@
+{
+  "channel_id": "UCCT1TPRh1WGQIOLYWmTCJag",
+  "since": "2026-12-21T00:00:00-08:00",
+  "also_listed": [],
+  "thumbnails": [
+    {
+      "path": "assets-src/thumbnails/{slug}.jpg",
+      "w": 1280,
+      "h": 720
+    }
+  ],
+  "pages": "docs",
+  "build": [
+    [
+      "build.py"
+    ]
+  ]
+}

@@ -1,0 +1,84 @@
+# Puts the channel's new public videos on this site.
+# Until the repository variable UPDATER_LIVE is "true", every run is a trial: it checks and builds, and commits nothing.
+name: New videos
+
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+    - cron: "30 17 * * *"        # once a day a feed that cannot be read is reported as a failure
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/new-videos.yml", "tools/new_videos.py"]
+
+permissions: {}
+
+concurrency:
+  group: new-videos
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write            # commit the new page to this repository
+      pages: write               # ask GitHub Pages to publish that commit
+    env:
+      LIVE: ${{ vars.UPDATER_LIVE == 'true' && github.event_name != 'push' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Pillow
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -q --require-hashes --only-binary :all: -r tools/requirements.txt
+
+      - name: Read the feed and build
+        id: update
+        env:
+          STRICT: ${{ github.event.schedule == '30 17 * * *' && '--strict' || '' }}
+        run: |
+          "$RUNNER_TEMP/venv/bin/python" --version
+          if [ "$LIVE" = "true" ]; then
+            "$RUNNER_TEMP/venv/bin/python" tools/new_videos.py $STRICT
+          else
+            "$RUNNER_TEMP/venv/bin/python" tools/new_videos.py --trial
+          fi
+
+      - name: Nothing new means nothing changed
+        if: steps.update.outputs.changed != 'true'
+        run: |
+          git status --porcelain
+          test -z "$(git status --porcelain)"
+
+      - name: What a live run would commit
+        if: steps.update.outputs.changed == 'true'
+        run: |
+          git add -A
+          git diff --cached --stat | tail -40
+
+      - name: Commit
+        if: env.LIVE == 'true' && steps.update.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MESSAGE: ${{ steps.update.outputs.message }}
+        run: |
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "$MESSAGE"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:main
+
+      # A commit made with the workflow's own token does not start a Pages build, so ask for one.
+      # Checked on every live run, so a build that was missed is asked for again next time.
+      - name: Publish
+        if: env.LIVE == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          built=$(gh api "repos/${GITHUB_REPOSITORY}/pages/builds/latest" --jq 'select(.status != "errored") | .commit')
+          if [ "$built" != "$(git rev-parse HEAD)" ]; then
+            gh api -X POST "repos/${GITHUB_REPOSITORY}/pages/builds" --jq .status
+          else
+            echo "the published site is up to date"
+          fi

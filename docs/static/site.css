@@ -70,12 +70,31 @@ main > .still { margin: 1.5rem 0 2.5rem; max-width: 58rem; }
 /* episodes */
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr)); gap: 2rem; }
 .card .thumb { display: block; margin-bottom: .75rem; text-decoration: none; border: 5px solid var(--ink); border-radius: 14px; overflow: hidden; }
+.card h3 a { color: var(--cream); text-decoration: none; }
+.card h3 a:hover { color: var(--saffron); }
+.card p { margin-bottom: 0; }
+.card .kicker { margin-bottom: .3rem; }
+.latest { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 2rem; align-items: center; }
+.latest .thumb { margin: 0; }
+.latest h3 { font-size: clamp(1.7rem, 3.4vw, 2.6rem); }
+.latest + .grid { margin-top: 3rem; }
+.ep-title { font-size: clamp(2rem, 4.6vw, 3.4rem); }
+.ep-body { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 3rem; align-items: start; margin-top: 2rem; }
+.ep-body > :only-child { grid-column: 1 / -1; }
+.chapters { background: var(--dusk); border-radius: 14px; padding: 1.5rem; }
+.chapters h2 { font-size: 1.5rem; margin: 0 0 .6rem; }
+.chapters ol { list-style: none; margin: 0; padding: 0; }
+.chapters a { display: flex; gap: .9rem; padding: .35rem 0; color: var(--cream); text-decoration: none; }
+.chapters a:hover { color: var(--saffron); }
+.chapters span { flex: none; min-width: 3.2rem; color: var(--saffron); font-variant-numeric: tabular-nums; }
 .titlecard { aspect-ratio: 16/9; display: grid; place-items: center; text-align: center; padding: 1rem; background: var(--brick); color: #fff; }
 .empty { background: var(--dusk); border-radius: 14px; padding: 2rem; }
 .empty p { max-width: 42rem; margin: 0; }
 .video { aspect-ratio: 16/9; border: 5px solid var(--ink); border-radius: 14px; overflow: hidden; background: #000; margin: 1rem 0 .5rem; }
+.video img, .video .titlecard { width: 100%; height: 100%; object-fit: cover; }
+.video .titlecard { font-size: clamp(1.5rem, 4vw, 3rem); }
 .video button { all: unset; cursor: pointer; display: block; position: relative; width: 100%; height: 100%; }
-.video button span { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: var(--saffron); color: var(--ink); border: 3px solid var(--ink); padding: .6rem 1.1rem; font-weight: 700; border-radius: 10px; }
+.video button span { position: absolute; left: 1rem; bottom: 1rem; white-space: nowrap; background: var(--saffron); color: var(--ink); border: 3px solid var(--ink); padding: .6rem 1.1rem; font-weight: 700; border-radius: 10px; }
 .video button:focus-visible { outline: 4px solid var(--saffron); outline-offset: -4px; }
 .video iframe { width: 100%; height: 100%; border: 0; }
 .sources li { margin-bottom: .4rem; }
@@ -110,6 +129,7 @@ footer li a { color: var(--soft); }
 footer .fine { margin-top: 2.5rem; font-size: .95rem; color: var(--soft); }
 
 @media (max-width: 56rem) {
+  .latest, .ep-body { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
   .hero-text, .split, .profile { grid-template-columns: 1fr; gap: 1.5rem; }
   .hero-art img { height: auto; min-height: 0; aspect-ratio: 16/9; }
   .worlds { gap: 2.5rem 1.25rem; }
