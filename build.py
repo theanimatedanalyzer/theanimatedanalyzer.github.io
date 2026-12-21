@@ -291,11 +291,11 @@ def build_home():
   {latest}
 </section>
 <section class="wrap split" aria-labelledby="meet-h">
-  <div class="still">{img(src, 'analyzer-portrait.webp', 'Will, drawn as the Animated Analyzer, with the rooftops of ancient Rome behind him.', sizes='(min-width: 56rem) 24rem, 90vw')}</div>
+  <div class="still">{img(src, 'analyzer-portrait.webp', 'The Animated Analyzer, smiling in a black hoodie, with the rooftops of ancient Rome behind him.', sizes='(min-width: 56rem) 24rem, 90vw')}</div>
   <div>
     <h2 id="meet-h">Meet the Analyzer</h2>
     <p class="lede">Hey, I'm Will! Welcome to The Animated Analyzer!</p>
-    <p><a href="analyzer/">Read more about Will</a></p>
+    <p><a href="analyzer/">Read the full introduction</a></p>
   </div>
 </section>"""
     ld = [dict(org_ld(), **{"description": SITE["description"]}),
