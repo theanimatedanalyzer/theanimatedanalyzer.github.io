@@ -88,9 +88,20 @@ def load_episodes() -> list[dict]:
     return sorted(eps, key=lambda e: (e["published_at"], e["slug"]), reverse=True)
 
 
-EPISODES = load_episodes()
-YEAR = max([SITE["since"]] + [int(e["published_at"][:4]) for e in EPISODES])
-APPROVED |= {f"ep-{e['slug']}" for e in EPISODES} | {f"ep-{e['slug']}-card" for e in EPISODES}
+def featured(eps: list[dict]) -> list[dict]:
+    """The episodes the site promotes: the three most-viewed, best first, from data/ranking.json (tools/new_videos.py keeps it).
+    Without a ranking, the newest three. Every other episode keeps its page; it is just not listed or linked."""
+    rank_file = ROOT / "data" / "ranking.json"
+    if not rank_file.exists():
+        return eps[:3]
+    by_id = {e["youtube_id"]: e for e in eps}
+    return [by_id[i] for i in json.loads(rank_file.read_text(encoding="utf-8")).get("top", []) if i in by_id][:3] or eps[:1]
+
+
+ALL_EPISODES = load_episodes()                    # every published episode keeps its page
+EPISODES = featured(ALL_EPISODES)                # the ones listed: home and the episodes page
+YEAR = max([SITE["since"]] + [int(e["published_at"][:4]) for e in ALL_EPISODES])
+APPROVED |= {f"ep-{e['slug']}" for e in ALL_EPISODES} | {f"ep-{e['slug']}-card" for e in ALL_EPISODES}
 SITEMAP: list[str] = []
 IMG_DIMS: dict[str, tuple[int, int]] = {}
 CSS_V = hashlib.sha1((ROOT / "static" / "site.css").read_text(encoding="utf-8").encode()).hexdigest()[:8]     # same on Windows and Linux
@@ -305,7 +316,7 @@ def build_episodes():
     body.append(f'<div class="grid">{"".join(ep_card(src, e) for e in EPISODES)}</div>' if EPISODES else still(src, "sparta-lineup", eager=True) + coming_soon(src))
     page(src, "Episodes", f"Every published episode of {SITE['name']}: true stories from history, animated in full color.", "\n".join(body), nav=src,
          jsonld=[crumbs([("", "Home"), (src, "Episodes")])])
-    for e in EPISODES:
+    for e in ALL_EPISODES:
         build_episode(e)
 
 
@@ -349,7 +360,7 @@ WORLDS = [("rome-neighbor", "Ancient Rome", "Noisy streets, crowded apartment bl
 def build_home():
     src = ""
     eps = f"""<section class="wrap" aria-labelledby="eps-h">
-  <h2 id="eps-h">{"Latest episode" if EPISODES else "Episodes"}</h2>
+  <h2 id="eps-h">{("Latest episode" if EPISODES[0] is ALL_EPISODES[0] else "Featured episode") if EPISODES else "Episodes"}</h2>
   {ep_card(src, EPISODES[0], latest=True) if EPISODES else coming_soon(src)}
   {f'<div class="grid">{"".join(ep_card(src, e) for e in EPISODES[1:4])}</div>' if EPISODES[1:] else ''}
   {'<p class="more"><a href="episodes/">All episodes</a></p>' if EPISODES[1:] else ''}
@@ -402,9 +413,9 @@ def build_404():
 
 
 def build_sitemap():
-    dates = {f"episodes/{e['slug']}/": e["published_at"] for e in EPISODES}
-    if EPISODES:
-        dates.update({"": EPISODES[0]["published_at"], "episodes/": EPISODES[0]["published_at"]})
+    dates = {f"episodes/{e['slug']}/": e["published_at"] for e in ALL_EPISODES}
+    if ALL_EPISODES:
+        dates.update({"": ALL_EPISODES[0]["published_at"], "episodes/": ALL_EPISODES[0]["published_at"]})
     urls = "".join(f"<url><loc>{absolute(p)}</loc>{f'<lastmod>{dates[p]}</lastmod>' if p in dates else ''}</url>" for p in SITEMAP)
     (OUT / "sitemap.xml").write_text(f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>\n', encoding="utf-8", newline="\n")
     (OUT / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {absolute('sitemap.xml')}\n", encoding="utf-8", newline="\n")
@@ -445,7 +456,7 @@ def episode_images():
     for old in dst.glob("ep-*"):
         if re.sub(r"-(800|1600|card)$", "", old.stem) not in APPROVED:
             old.unlink()
-    for e in EPISODES:
+    for e in ALL_EPISODES:
         slug = e["slug"]
         made = [dst / f"ep-{slug}-800.webp", dst / f"ep-{slug}-1600.webp", dst / f"ep-{slug}-card.jpg"]
         srcs = [f for f in sorted((ROOT / "assets-src" / "thumbnails").glob(f"{slug}.*")) if f.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp")]

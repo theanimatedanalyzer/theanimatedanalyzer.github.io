@@ -11,6 +11,10 @@ Settings are in tools/new_videos.json.
 
 Rules: only videos in this channel's feed, never Shorts, nothing published before "since" unless the site already lists
 it as upcoming. Entries this script wrote carry "auto": true; it never edits any other published entry.
+
+The site features only its three most-viewed videos. data/ranking.json holds them, best first ("top"), with the view
+counts that ranking was made from. It is rewritten only when the three or their order change, and a feed that cannot be
+read leaves it as it is. Every other video keeps its page; the site's build just stops listing it.
 """
 from __future__ import annotations
 
@@ -33,6 +37,8 @@ ROOT = Path(__file__).resolve().parent.parent
 CFG = json.loads((ROOT / "tools" / "new_videos.json").read_text(encoding="utf-8"))
 DATA = ROOT / "data" / "episodes.json"
 STATE = ROOT / "data" / "video-thumbnails.json"
+RANKING = ROOT / "data" / "ranking.json"
+TOP = 3
 NS = {"a": "http://www.w3.org/2005/Atom", "yt": "http://www.youtube.com/xml/schemas/2015", "m": "http://search.yahoo.com/mrss/"}
 UA = {"User-Agent": "Mozilla/5.0 (site updater)", "Accept-Language": "en-US,en"}
 ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
@@ -76,6 +82,8 @@ def read_feed(raw: bytes) -> list[dict]:
         v = {"id": e.findtext("yt:videoId", "", NS), "title": " ".join(e.findtext("a:title", "", NS).split()),
              "published": e.findtext("a:published", "", NS), "short": "/shorts/" in link,
              "text": e.findtext("m:group/m:description", "", NS) or ""}
+        views = e.find("m:group/m:community/m:statistics", NS)
+        v["views"] = int(views.get("views")) if views is not None and (views.get("views") or "").isdigit() else None
         if e.findtext("yt:channelId", "", NS) != CFG["channel_id"] or not ID.match(v["id"]) or not v["title"]:
             continue
         v["when"] = datetime.fromisoformat(v["published"].replace("Z", "+00:00"))
@@ -299,6 +307,34 @@ def hide_gone(feed: list[dict], eps: list[dict], args) -> list[str]:
     return notes
 
 
+def still_public(vid: str, args) -> bool:
+    if args.offline:
+        return False
+    try:
+        return get(f"https://www.youtube.com/oembed?format=json&url=https://www.youtube.com/watch?v={vid}")[0] == 200
+    except FeedError:
+        return True                              # cannot tell: keep it rather than guess
+
+
+def rank(feed: list[dict], doc: dict, args) -> tuple[dict | None, list[str]]:
+    """The three most-viewed videos that have a page on the site, best first. (new ranking or None, notes)"""
+    old = json.loads(RANKING.read_text(encoding="utf-8")) if RANKING.exists() else {}
+    on_site = {e["youtube_id"]: e for e in doc["episodes"] if e.get("status") == "published" and e.get("youtube_id")}
+    views = {v["id"]: v["views"] for v in feed if not v["short"] and v["id"] in on_site and v["views"] is not None}
+    full = len(feed) >= FEED_SIZE
+    for vid, n in old.get("views", {}).items():  # a video that was ranked but is missing from this feed
+        if vid in on_site and vid not in views and (full or still_public(vid, args)):
+            views[vid] = n                           # dropped out of the latest 15, or a passing feed fault: keep its last count
+    if not views and old.get("top"):
+        return None, []                          # an empty answer is not a reason to stop featuring everything
+    when = {e["youtube_id"]: e.get("published_at", "") for e in on_site.values()}
+    top = sorted(views, key=lambda i: (-views[i], [-ord(c) for c in when[i]], i))[:TOP]
+    if top == old.get("top"):
+        return None, []
+    names = ", ".join(on_site[i]["title"] for i in top) or "none yet"
+    return {"top": top, "views": {i: views[i] for i in sorted(views)}}, [f"Featured: {names}"]
+
+
 def write_json(path: Path, value, **kw) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(value, ensure_ascii=False, **kw) + "\n", encoding="utf-8", newline="\n")
@@ -346,6 +382,8 @@ def main() -> int:
             if e.get("auto") and e.get("status") == "published" and e["youtube_id"] in known and (args.thumb or not args.offline):
                 if thumbnail(e, state, args.thumb) and not any(e["title"] in n for n in notes):
                     notes.append(f"New thumbnail: {e['title']}")
+        ranking, ranked = rank(feed, doc, args)
+        notes += ranked
     except FeedError as e:
         print(f"::warning::{e}. The site was left as it is.")
         output(changed="false")
@@ -353,7 +391,10 @@ def main() -> int:
 
     if notes:
         write_json(DATA, doc, indent=2)
-        write_json(STATE, state)
+        if state or STATE.exists():
+            write_json(STATE, state)
+    if ranking:
+        write_json(RANKING, ranking, indent=2)
     if notes or args.trial:
         build(may_drop=any(n.startswith("Remove") for n in notes))
     message = re.sub(r"[\r\n]+", " ", "; ".join(notes))[:200]
