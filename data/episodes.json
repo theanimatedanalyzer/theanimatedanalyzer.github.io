@@ -1,3 +1,46 @@
 {
-  "episodes": []
+  "episodes": [
+    {
+      "slug": "what-if-you-crashed-a-wedding-in-ancient-rome",
+      "title": "What If You Crashed a Wedding in Ancient Rome?",
+      "description": [
+        "You wake up on a flight of stone steps in ancient Rome with a phone, a five-dollar bill and no way home. A stranger in a brown shawl buys you a loaf of bread and takes you along to a party. Nobody tells you whose party it is.",
+        "Junia, Paulus and the chase are made up. The orange veil, the bride's tears, the walk to the groom's house, the bakeries and the hot food counters come from the real city."
+      ],
+      "chapters": [
+        {
+          "t": "0:00",
+          "title": "Waking Up"
+        },
+        {
+          "t": "1:49",
+          "title": "The Bread"
+        },
+        {
+          "t": "3:38",
+          "title": "The Party"
+        },
+        {
+          "t": "5:45",
+          "title": "The Gate"
+        },
+        {
+          "t": "6:31",
+          "title": "The Chase"
+        },
+        {
+          "t": "9:16",
+          "title": "The Way Back"
+        },
+        {
+          "t": "11:22",
+          "title": "Morning"
+        }
+      ],
+      "youtube_id": "RZM8UGUM7Po",
+      "published_at": "2026-12-29",
+      "auto": true,
+      "status": "published"
+    }
+  ]
 }
